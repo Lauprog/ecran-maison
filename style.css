@@ -1,0 +1,184 @@
+/* Tableau de bord mural - compatible Safari 12 (iOS 12.5.8) :
+   Grid + variables CSS, pas de gap en flexbox, pas de clamp/aspect-ratio/:is. */
+
+/* ---------- Themes saisonniers (fond toujours sombre) ---------- */
+.theme-automne { /* 01/09 - 31/10 */
+  --fond: #1a120d; --carte: #2a1c14; --texte: #f5e8d8; --doux: #b8977a;
+  --accent: #e8913f; --accent2: #c8553d; --allume: #f2b35b;
+}
+.theme-noel {    /* 01/11 - 31/12 */
+  --fond: #0c1712; --carte: #15271d; --texte: #f6f1e7; --doux: #93b8a0;
+  --accent: #e0483f; --accent2: #e9c46a; --allume: #e9c46a;
+}
+.theme-pastel {  /* 01/01 - 30/03 */
+  --fond: #191a24; --carte: #252737; --texte: #eef0fb; --doux: #b4b2d4;
+  --accent: #a9cbee; --accent2: #f5b8c6; --allume: #c9e4c5;
+}
+.theme-flashy {  /* reste de l'annee : jaune et rose */
+  --fond: #16101a; --carte: #26182c; --texte: #fffbe6; --doux: #ff9fd0;
+  --accent: #ffd60a; --accent2: #ff3d9a; --allume: #ffd60a;
+}
+
+/* ---------- Base ---------- */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--fond);
+  color: var(--texte);
+  font-family: -apple-system, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+#ecran {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1.15fr;
+  grid-template-rows: 276px 1fr 84px;
+  grid-gap: 14px;
+  grid-template-areas:
+    "heure    heure   meteo"
+    "agenda   courses photos"
+    "lumieres lumieres lumieres";
+}
+
+.carte {
+  background: var(--carte);
+  border-radius: 18px;
+  padding: 14px 20px;
+  overflow: hidden;
+  position: relative;
+  min-height: 0;
+}
+
+h2 {
+  margin: 0 0 10px 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.badge {
+  display: none;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--fond);
+  color: var(--doux);
+}
+.badge.visible { display: inline-block; }
+
+/* ---------- Heure et date ---------- */
+#bloc-heure {
+  grid-area: heure;
+  display: flex; flex-direction: column; justify-content: center;
+  padding-left: 30px;
+}
+#heure {
+  font-size: 150px;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -4px;
+}
+#heure .secondes { font-size: 50px; color: var(--doux); letter-spacing: 0; margin-left: 10px; }
+#date {
+  font-size: 40px;
+  margin-top: 8px;
+  color: var(--accent2);
+  font-weight: 600;
+}
+#date:first-letter { text-transform: uppercase; }
+
+/* ---------- Meteo ---------- */
+#bloc-meteo { grid-area: meteo; padding-top: 12px; padding-bottom: 10px; }
+#bloc-meteo h2 { margin-bottom: 4px; }
+.meteo-actuelle { display: flex; align-items: center; }
+#meteo-icone { font-size: 56px; line-height: 1; margin-right: 12px; }
+#meteo-temp { font-size: 80px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+#meteo-detail { font-size: 18px; color: var(--doux); margin-top: 6px; line-height: 1.35; }
+#meteo-previsions { display: flex; margin-top: 6px; }
+.prevision { flex: 1; text-align: center; font-size: 18px; line-height: 1.2; }
+.prevision + .prevision { margin-left: 8px; }
+.prevision .icone { font-size: 24px; display: block; }
+.prevision .jour { color: var(--doux); }
+
+/* ---------- Listes (agenda, courses) ---------- */
+#bloc-agenda  { grid-area: agenda; }
+#bloc-courses { grid-area: courses; }
+.liste { list-style: none; margin: 0; padding: 0; }
+.liste li {
+  font-size: 24px;
+  line-height: 1.2;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+#agenda li { padding-left: 76px; text-indent: -76px; }  /* titre long : retour a la ligne aligne */
+#agenda .h { display: inline-block; width: 66px; text-indent: 0; }
+#courses li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.liste li:last-child { border-bottom: 0; }
+.liste .h { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 10px; }
+.liste li.passe { opacity: 0.35; }
+.liste li.encours { color: var(--accent2); font-weight: 700; }
+.liste li.fait { opacity: 0.35; text-decoration: line-through; }
+.liste li .puce { color: var(--accent2); margin-right: 10px; }
+.liste .vide { color: var(--doux); font-size: 22px; }
+
+/* ---------- Photos (fondu enchaine) ---------- */
+#bloc-photos { grid-area: photos; padding: 0; }
+.photo {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  -webkit-transition: opacity 1.5s ease; transition: opacity 1.5s ease;
+}
+.photo.visible { opacity: 1; }
+#maj {
+  position: absolute; right: 8px; top: 8px;
+  font-size: 13px; color: #fff;
+  background: rgba(0,0,0,0.45); padding: 2px 8px; border-radius: 8px;
+}
+#maj:empty { display: none; }
+
+/* ---------- Lumieres ---------- */
+#bloc-lumieres { grid-area: lumieres; display: flex; align-items: center; padding: 12px 20px; }
+#bloc-lumieres h2 { margin: 0 20px 0 0; }
+#lumieres { display: flex; flex: 1; }
+.lumiere {
+  flex: 1;
+  margin-right: 12px;
+  height: 64px;
+  border: 2px solid var(--doux);
+  border-radius: 32px;
+  background: transparent;
+  color: var(--texte);
+  font-size: 22px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  outline: none;
+}
+.lumiere:last-child { margin-right: 0; }
+.lumiere.allumee { background: var(--allume); border-color: var(--allume); color: var(--fond); }
+.lumiere.attente { opacity: 0.5; }
+
+/* ---------- Alerte (serveur injoignable / erreur) ---------- */
+#alerte {
+  display: none;
+  position: fixed; left: 50%; bottom: 100px;
+  -webkit-transform: translateX(-50%); transform: translateX(-50%);
+  background: #b3261e; color: #fff;
+  padding: 12px 24px; border-radius: 12px;
+  font-size: 20px; font-weight: 600;
+}
+#alerte.visible { display: block; }
