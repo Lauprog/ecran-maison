@@ -215,9 +215,96 @@ var Commun = (function () {
   }
 
   // Articles a acheter d'abord, articles coches ensuite
+  /* ---------- Rayons : classement automatique d'apres le nom de l'article ----------
+     L'ordre des lignes compte : les rayons les plus precis d'abord
+     ("creme solaire" -> Hygiene avant Cremerie, "jus d'orange" -> Boissons avant Fruits). */
+  var RAYONS = [
+    ['Bébé', '🍼', 'couche,lingette bebe,lait bebe,lait infantile,petit pot,biberon,tetine,blédina,bledina'],
+    ['Animaux', '🐾', 'croquette,patee,litiere,friandise chat,friandise chien,os a macher'],
+    ['Hygiène & beauté', '🧴', 'shampooing,shampoing,apres-shampooing,gel douche,savon,dentifrice,brosse a dent,deodorant,deo ,rasoir,mousse a raser,coton,' +
+      'creme solaire,creme hydratante,creme mains,maquillage,demaquillant,serviette hygienique,tampon,protege,mouchoir,papier toilette,' +
+      'pq,vernis,parfum,lessive bebe,bain de bouche,fil dentaire,pansement,doliprane,medicament,vitamine,laque,gel coiffant'],
+    ['Entretien', '🧽', 'lessive,adoucissant,liquide vaisselle,produit vaisselle,pastille lave,tablette lave,eponge,javel,nettoyant,' +
+      'desinfectant,sac poubelle,sacs poubelle,essuie-tout,sopalin,papier alu,aluminium,film alimentaire,papier cuisson,serpillere,' +
+      'balai,ampoule,pile,allumette,bougie,detartrant,wc,anticalcaire,sel lave,liquide de rincage,gant menage,vinaigre menager'],
+    ['Boissons', '🥤', 'eau,jus,soda,coca,limonade,sirop,biere,vin,rose,champagne,cidre,pastis,whisky,rhum,vodka,apero,ice tea,' +
+      'schweppes,orangina,perrier,badoit,evian,cristaline,san pellegrino,boisson'],
+    ['Surgelés', '❄️', 'surgele,glace,glaçon,glacon,frite,esquimau,sorbet,poisson pane,cordon bleu,nugget,pizza surgelee'],
+    ['Fruits & légumes', '🥕', 'pomme,poire,banane,orange,clementine,mandarine,citron,pamplemousse,raisin,fraise,framboise,myrtille,' +
+      'cerise,abricot,peche,nectarine,prune,melon,pasteque,kiwi,ananas,mangue,avocat,figue,grenade,fruit,tomate,carotte,courgette,' +
+      'aubergine,poivron,concombre,salade,laitue,mache,roquette,epinard,poireau,oignon,echalote,ail,pomme de terre,patate,haricot vert,' +
+      'petit pois,brocoli,chou,celeri,radis,navet,betterave,champignon,potiron,courge,butternut,fenouil,artichaut,asperge,persil,' +
+      'basilic,coriandre,ciboulette,menthe,thym,romarin,legume,endive,mais doux,gingembre'],
+    ['Boulangerie', '🥖', 'pain,baguette,brioche,croissant,pain au chocolat,chocolatine,pain de mie,biscotte,viennoiserie,galette des rois,' +
+      'wrap,tortilla,pain burger,pain hamburger,pain hot dog,pita'],
+    ['Viandes & poissons', '🥩', 'viande,boeuf,steak,hache,poulet,dinde,canard,porc,cote,roti,escalope,saucisse,merguez,chipolata,' +
+      'agneau,veau,lapin,jambon,lardon,bacon,chorizo,saucisson,pate,rillette,salami,terrine,foie gras,knacki,poisson,saumon,thon frais,cabillaud,colin,' +
+      'merlu,dorade,bar,sardine fraiche,crevette,moule,gambas,surimi,calamar,filet'],
+    ['Crèmerie', '🧀', 'lait,beurre,fromage,yaourt,yogourt,yaourts,creme fraiche,creme liquide,creme,oeuf,œuf,emmental,gruyere,comte,' +
+      'mozzarella,parmesan,camembert,brie,chevre,feta,raclette,roquefort,bleu,petit suisse,fromage blanc,skyr,dessert lacte,' +
+      'flan,creme dessert,pate feuilletee,pate brisee,pate sablee,pate a pizza,gnocchi,ravioli frais,danette,margarine,mascarpone,ricotta,kiri,babybel,vache qui rit'],
+    ['Épicerie sucrée', '🍫', 'sucre,chocolat,nutella,pate a tartiner,confiture,miel,cafe,the,tisane,infusion,cacao,biscuit,gateau,' +
+      'cookie,madeleine,cereale,muesli,granola,compote,bonbon,farine,levure,sucre vanille,vanille,caramel,crepe,gaufre,pain d\'epice,' +
+      'chocolat en poudre,ricore,capsule,dosette,flocon d\'avoine,sirop d\'erable'],
+    ['Épicerie salée', '🥫', 'pates,spaghetti,tagliatelle,penne,fusilli,coquillette,lasagne,riz,semoule,quinoa,boulgour,lentille,' +
+      'pois chiche,haricot rouge,conserve,thon,sardine,maquereau,sauce,ketchup,mayonnaise,moutarde,vinaigre,huile,sel,poivre,epice,' +
+      'cumin,curry,paprika,bouillon,cube,soupe,chips,cacahuete,biscuit apero,olive,cornichon,puree,pesto,sauce tomate,coulis,' +
+      'concentre de tomate,mais,chapelure,noix,amande,noisette,pistache,fruits secs,raisins secs']
+  ];
+  // ordre d'affichage = parcours dans le magasin (frais d'abord, maison a la fin)
+  var ORDRE_MAGASIN = ['Fruits & légumes', 'Boulangerie', 'Viandes & poissons', 'Crèmerie', 'Épicerie salée', 'Épicerie sucrée',
+    'Boissons', 'Surgelés', 'Bébé', 'Animaux', 'Hygiène & beauté', 'Entretien'];
+  var AUTRE = { nom: 'Autres', icone: '🛒', ordre: ORDRE_MAGASIN.length };
+
+  function simplifier(t) {
+    t = String(t || '').toLowerCase();
+    if (t.normalize) { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+    return ' ' + t.replace(/œ/g, 'oe').replace(/[’']/g, '\'') + ' ';
+  }
+  var motsRayons = [];
+  for (var r = 0; r < RAYONS.length; r++) {
+    var mots = RAYONS[r][2].split(','), liste = [];
+    for (var m = 0; m < mots.length; m++) {
+      var mot = simplifier(mots[m]).replace(/^\s+|\s+$/g, '');
+      if (mot) { liste.push(mot); }
+    }
+    motsRayons.push(liste);
+  }
+  // Le mot-cle doit etre un mot entier du nom, au pluriel ou au feminin pres ("tomates", "hachee") ;
+  // "bar" ne trouve donc pas "barre".
+  function trouve(t, mot) {
+    var p = t.indexOf(mot);
+    while (p >= 0) {
+      var suite = t.substring(p + mot.length);
+      if (!/[a-z0-9]/.test(t.charAt(p - 1)) && /^(s|x|e|es)?[^a-z0-9]/.test(suite)) { return true; }
+      p = t.indexOf(mot, p + 1);
+    }
+    return false;
+  }
+  var PRIORITAIRES = 6;   // Bebe ... Surgeles : "jus d'orange", "glace vanille", "creme solaire" y vont d'office
+  function rayon(nom) {
+    var t = simplifier(nom), meilleur = -1, longueur = 0;
+    for (var i = 0; i < motsRayons.length; i++) {
+      for (var j = 0; j < motsRayons[i].length; j++) {
+        var mot = motsRayons[i][j];
+        if (mot.length > longueur && trouve(t, mot)) { meilleur = i; longueur = mot.length; }
+      }
+      if (meilleur >= 0 && i < PRIORITAIRES) { break; }
+    }
+    // ailleurs, le mot-cle le plus long l'emporte : "pomme de terre" (legume), "pates" (epicerie) / "pate" (charcuterie)
+    if (meilleur < 0) { return AUTRE; }
+    var nomRayon = RAYONS[meilleur][0];
+    return { nom: nomRayon, icone: RAYONS[meilleur][1], ordre: ORDRE_MAGASIN.indexOf(nomRayon) };
+  }
+
+  // A acheter d'abord, ranges par rayon (ordre d'ajout garde dans un rayon), puis les articles coches
   function trier(articles) {
     var a = [], b = [];
-    for (var i = 0; i < articles.length; i++) { (articles[i].fait ? b : a).push(articles[i]); }
+    for (var i = 0; i < articles.length; i++) {
+      var x = articles[i];
+      (x.fait ? b : a).push({ id: x.id, nom: x.nom, fait: x.fait, rayon: rayon(x.nom), rang: i });
+    }
+    a.sort(function (x, y) { return (x.rayon.ordre - y.rayon.ordre) || (x.rang - y.rang); });
     return a.concat(b);
   }
 
@@ -233,6 +320,7 @@ var Commun = (function () {
     listePartagee: function () { return !!(CLE && LISTE && JETON); },
     ListeCourses: ListeCourses,
     trier: trier,
+    rayon: rayon,
     echapper: echapper
   };
 })();
