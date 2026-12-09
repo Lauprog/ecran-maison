@@ -123,8 +123,9 @@ h2 {
   padding: 5px 0;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
-#agenda li { padding-left: 76px; text-indent: -76px; }  /* titre long : retour a la ligne aligne */
+#agenda li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 1 ligne par evenement */
 #agenda .h { display: inline-block; width: 66px; text-indent: 0; }
+#agenda .h.jour { font-size: 17px; text-transform: uppercase; letter-spacing: 1px; }
 #courses li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .liste li:last-child { border-bottom: 0; }
 .liste .h { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 10px; }
