@@ -23,17 +23,17 @@
   }
 
   /* ---------- Alerte en cas de probleme (jamais d'ecran blanc silencieux) ---------- */
-  var erreurs = {};
-  function signaler(source, enErreur) {
-    if (enErreur) { erreurs[source] = true; } else { delete erreurs[source]; }
-    var liste = Object.keys(erreurs);
-    var a = $('alerte');
-    if (liste.length) {
-      a.textContent = 'Serveur injoignable (' + liste.join(', ') + ') — nouvel essai automatique';
-      a.className = 'visible';
-    } else {
-      a.className = '';
+  var erreurs = {};   // source -> message particulier (ou true)
+  function signaler(source, enErreur, message) {
+    if (enErreur) { erreurs[source] = message || true; } else { delete erreurs[source]; }
+    var liste = Object.keys(erreurs), reseau = [], autres = [];
+    for (var i = 0; i < liste.length; i++) {
+      if (erreurs[liste[i]] === true) { reseau.push(liste[i]); } else { autres.push(erreurs[liste[i]]); }
     }
+    if (reseau.length) { autres.push('Serveur injoignable (' + reseau.join(', ') + ') — nouvel essai automatique'); }
+    var a = $('alerte');
+    a.textContent = autres.join(' · ');
+    a.className = autres.length ? 'visible' : '';
   }
   window.onerror = function (msg) {
     var a = $('alerte');
@@ -64,14 +64,64 @@
   var STATIQUE = window.location.hostname.indexOf('github.io') >= 0 ||
                  /[?&]statique=1/.test(window.location.search);
 
+  /* ---------- Cle de lecture des donnees chiffrees (agenda, courses) ----------
+     Elle arrive par le lien de la tablette (#cle=...) et reste memorisee sur l'iPad.
+     Elle n'est jamais envoyee a GitHub (la partie apres # ne quitte pas l'appareil). */
+  var CLE = null;
+  (function () {
+    var m = /[#&]cle=([a-z0-9-]+)/.exec(window.location.hash);
+    try {
+      if (m) { CLE = m[1].replace(/-/g, ''); localStorage.setItem('cle', CLE); }
+      else { CLE = localStorage.getItem('cle'); }
+    } catch (e) { if (m) { CLE = m[1].replace(/-/g, ''); } }
+  })();
+
+  function base64VersOctets(s) {
+    var bin = atob(s), o = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { o[i] = bin.charCodeAt(i); }
+    return o;
+  }
+  function empreinte(texte) {
+    return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte));
+  }
+  // AES-256-CBC + signature HMAC-SHA256, meme methode que publier.ps1
+  function dechiffrer(paquet, rappel) {
+    if (!CLE) { rappel(new Error('cle absente')); return; }
+    if (!window.crypto || !window.crypto.subtle) { rappel(new Error('chiffrement non pris en charge')); return; }
+    var sub = window.crypto.subtle;
+    var iv = base64VersOctets(paquet.iv), chiffre = base64VersOctets(paquet.donnees), mac = base64VersOctets(paquet.mac);
+    Promise.all([empreinte('chiffrement:' + CLE), empreinte('signature:' + CLE)]).then(function (k) {
+      return Promise.all([
+        sub.importKey('raw', k[0], { name: 'AES-CBC' }, false, ['decrypt']),
+        sub.importKey('raw', k[1], { name: 'HMAC', hash: { name: 'SHA-256' } }, false, ['verify'])
+      ]);
+    }).then(function (cles) {
+      var signe = new Uint8Array(iv.length + chiffre.length);
+      signe.set(iv); signe.set(chiffre, iv.length);
+      return sub.verify('HMAC', cles[1], mac, signe).then(function (ok) {
+        if (!ok) { throw new Error('cle incorrecte'); }
+        return sub.decrypt({ name: 'AES-CBC', iv: iv }, cles[0], chiffre);
+      });
+    }).then(function (clair) {
+      rappel(null, JSON.parse(new TextDecoder('utf-8').decode(clair)));
+    }).catch(function (e) { rappel(e); });
+  }
+
   function charger(nom, afficher) {
     appeler('GET', 'donnees/' + nom + '.json', function (err, donnees) {
       signaler(nom, !!err);
-      if (!err) {
-        afficher(donnees);
+      if (err) { return; }
+      function montrer(d) {
+        afficher(d);
         var badge = $(nom + '-exemple');
-        if (badge) { badge.className = donnees.exemple ? 'badge visible' : 'badge'; }
+        if (badge) { badge.className = d.exemple ? 'badge visible' : 'badge'; }
       }
+      if (!donnees.chiffre) { montrer(donnees); return; }
+      dechiffrer(donnees, function (e, clair) {
+        signaler('clé', !!e, 'Clé de lecture ' + (CLE ? 'incorrecte' : 'absente') +
+          ' : ouvre le lien de lien-tablette.txt sur l\'iPad');
+        if (!e) { montrer(clair); }
+      });
     });
   }
 
@@ -174,7 +224,7 @@
   }
 
   /* ---------- Agenda du jour ---------- */
-  var evenements = [];
+  var evenements = [], agendaErreur = '', AGENDA_MAX = 6;   // 6 lignes tiennent dans le cadre
   function aujourdhui() {
     var d = new Date();
     return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate());
@@ -187,29 +237,40 @@
     for (var k = 0; k < tous.length; k++) {
       if (!tous[k].date || tous[k].date === jour) { evenements.push(tous[k]); }
     }
-    var html = '';
-    for (var i = 0; i < evenements.length; i++) {
-      var e = evenements[i];
-      html += '<li data-debut="' + echapper(e.debut) + '" data-fin="' + echapper(e.fin || '') + '">' +
-        '<span class="h">' + echapper(e.debut) + '</span>' + echapper(e.titre) + '</li>';
-    }
-    $('agenda').innerHTML = html || '<li class="vide">Rien de prévu aujourd\'hui</li>';
+    agendaErreur = a.erreur || '';
     marquerAgenda();
   }
+  function estPasse(e, maintenant) {
+    if (e.journee) { return false; }
+    return e.fin ? e.fin <= maintenant : e.debut < maintenant;
+  }
+  // Redessine la liste (chaque minute) : passe = grise, en cours = en couleur.
+  // Si tout ne tient pas, les evenements deja termines disparaissent en premier.
   function marquerAgenda() {
     var d = new Date();
     var maintenant = deux(d.getHours()) + ':' + deux(d.getMinutes());
-    var items = $('agenda').getElementsByTagName('li');
-    for (var i = 0; i < items.length; i++) {
-      var debut = items[i].getAttribute('data-debut');
-      if (!debut) { continue; }
-      var fin = items[i].getAttribute('data-fin') || debut;
-      var cls = '';
-      if (fin < maintenant && fin !== debut) { cls = 'passe'; }
-      else if (fin === debut && debut < maintenant) { cls = 'passe'; }
-      else if (debut <= maintenant && maintenant < fin) { cls = 'encours'; }
-      items[i].className = cls;
+    var liste = evenements.slice(0);
+    var i;
+    if (liste.length > AGENDA_MAX) {
+      liste = [];
+      for (i = 0; i < evenements.length; i++) { if (!estPasse(evenements[i], maintenant)) { liste.push(evenements[i]); } }
     }
+    var place = liste.length > AGENDA_MAX ? AGENDA_MAX - 1 : AGENDA_MAX;
+    var html = '';
+    for (i = 0; i < liste.length && i < place; i++) {
+      var e = liste[i], cls = '';
+      if (estPasse(e, maintenant)) { cls = 'passe'; }
+      else if (!e.journee && e.debut <= maintenant && e.fin && maintenant < e.fin) { cls = 'encours'; }
+      html += '<li' + (cls ? ' class="' + cls + '"' : '') + '>' +
+        (e.journee ? '<span class="h jour">Jour</span>' : '<span class="h">' + echapper(e.debut) + '</span>') +
+        echapper(e.titre) + '</li>';
+    }
+    if (liste.length > place) { html += '<li class="vide">+ ' + (liste.length - place) + ' autre(s) aujourd\'hui</li>'; }
+    if (!html) {
+      html = '<li class="vide">' + (agendaErreur ? echapper(agendaErreur) :
+        (evenements.length ? 'Plus rien de prévu aujourd\'hui' : 'Rien de prévu aujourd\'hui')) + '</li>';
+    }
+    $('agenda').innerHTML = html;
   }
 
   /* ---------- Courses ---------- */
