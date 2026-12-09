@@ -273,23 +273,55 @@
   }
 
   /* ---------- Photos (fondu enchaine, change toutes les 15 s) ---------- */
-  var photos = [], indexPhoto = 0, imageVisible = 'a';
+  // Photos de l'album iCloud : chiffrees, dechiffrees une par une au moment de les montrer.
+  var photos = [], photosChiffrees = false, indexPhoto = 0, imageVisible = 'a', enChargement = false;
   function afficherPhotos(p) {
+    var avant = photos.join('|');
     photos = p.photos || [];
-    if (photos.length && !$('photo-a').getAttribute('src')) { $('photo-a').src = photos[0]; }
+    photosChiffrees = !!p.chiffrees;
+    if (photos.join('|') !== avant) {          // nouvel album : on repart d'une photo au hasard
+      indexPhoto = Math.floor(Math.random() * photos.length) - 1;
+      montrerPhoto();
+    }
   }
-  function photoSuivante() {
-    if (photos.length < 2) { return; }
+  function adresseFinale(url, rappel) {
+    if (!photosChiffrees) { rappel(null, url); return; }
+    Commun.imageChiffree(url, rappel);
+  }
+  function montrerPhoto() {
+    if (!photos.length || enChargement) { return; }
     indexPhoto = (indexPhoto + 1) % photos.length;
     var cachee = $(imageVisible === 'a' ? 'photo-b' : 'photo-a');
     var montree = $(imageVisible === 'a' ? 'photo-a' : 'photo-b');
-    cachee.onload = function () {
-      cachee.className = 'photo visible';
-      montree.className = 'photo';
-      imageVisible = (imageVisible === 'a') ? 'b' : 'a';
-    };
-    cachee.src = photos[indexPhoto];
+    enChargement = true;
+    adresseFinale(photos[indexPhoto], function (err, adresse) {
+      if (err) {
+        enChargement = false;
+        if (err.message === 'cle incorrecte' || err.message === 'cle absente') { signaler('photos', true, messageCle(err)); }
+        return;                                // photo illisible : on passe a la suivante au prochain tour
+      }
+      signaler('photos', false);
+      cachee.onload = function () {
+        cachee.onload = cachee.onerror = null;   // sinon il se redeclenche quand on vide l'image plus tard
+        cachee.className = 'photo visible';
+        montree.className = 'photo';
+        imageVisible = (imageVisible === 'a') ? 'b' : 'a';
+        var ancienne = montree.getAttribute('src');   // libere la memoire de l'avant-derniere photo
+        if (ancienne && ancienne.indexOf('blob:') === 0) {
+          setTimeout(function () {
+            if (montree.getAttribute('src') !== ancienne) { return; }   // deja remplacee par une nouvelle photo
+            montree.onload = montree.onerror = null;
+            montree.removeAttribute('src');
+            URL.revokeObjectURL(ancienne);
+          }, 2500);
+        }
+        enChargement = false;
+      };
+      cachee.onerror = function () { cachee.onload = cachee.onerror = null; enChargement = false; };
+      cachee.src = adresse;
+    });
   }
+  function photoSuivante() { if (photos.length > 1) { montrerPhoto(); } }
 
   /* ---------- Horoscope du jour (horoscope.js) : recalcule chaque minute, change a minuit ---------- */
   var horoscopeDu = '';
