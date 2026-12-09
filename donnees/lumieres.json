@@ -1,0 +1,30 @@
+{
+    "exemple":  true,
+    "lumieres":  [
+                     {
+                         "id":  "salon",
+                         "nom":  "Salon",
+                         "allumee":  true
+                     },
+                     {
+                         "id":  "cuisine",
+                         "nom":  "Cuisine",
+                         "allumee":  false
+                     },
+                     {
+                         "id":  "chambre",
+                         "nom":  "Chambre",
+                         "allumee":  false
+                     },
+                     {
+                         "id":  "terrasse",
+                         "nom":  "Terrasse",
+                         "allumee":  false
+                     },
+                     {
+                         "id":  "sapin",
+                         "nom":  "Sapin",
+                         "allumee":  true
+                     }
+                 ]
+}
