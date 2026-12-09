@@ -248,6 +248,8 @@
   }
 
   tic();
+  var dg = $('diag');            // le script tourne : on retire le message de chargement
+  if (dg) { dg.style.display = 'none'; }
   setInterval(tic, 1000);
   chargerDonnees();
   chargerLumieres();
