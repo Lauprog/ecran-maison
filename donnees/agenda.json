@@ -1,0 +1,10 @@
+{
+  "exemple": true,
+  "evenements": [
+    { "debut": "08:30", "fin": "09:00", "titre": "Déposer les enfants à l'école" },
+    { "debut": "10:00", "fin": "11:00", "titre": "Rendez-vous dentiste" },
+    { "debut": "12:30", "fin": "13:30", "titre": "Déjeuner avec Sophie" },
+    { "debut": "17:00", "fin": "18:00", "titre": "Cours de yoga" },
+    { "debut": "20:00", "fin": "", "titre": "Appeler Mamie" }
+  ]
+}
