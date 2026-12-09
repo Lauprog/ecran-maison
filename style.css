@@ -75,6 +75,7 @@ h2 {
   color: var(--doux);
 }
 .badge.visible { display: inline-block; }
+.badge:empty { display: none; }
 
 /* ---------- Heure et date ---------- */
 #bloc-heure {
@@ -100,7 +101,8 @@ h2 {
 
 /* ---------- Meteo ---------- */
 #bloc-meteo { grid-area: meteo; padding-top: 12px; padding-bottom: 10px; }
-#bloc-meteo h2 { margin-bottom: 4px; }
+#bloc-meteo h2 { margin-bottom: 4px; font-size: 20px; white-space: nowrap; }
+#bloc-meteo h2 .badge { margin-left: 4px; }
 .meteo-actuelle { display: flex; align-items: center; }
 #meteo-icone { font-size: 56px; line-height: 1; margin-right: 12px; }
 #meteo-temp { font-size: 80px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
