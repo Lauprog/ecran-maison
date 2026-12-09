@@ -7,7 +7,6 @@
   'use strict';
 
   var RAFRAICHIR_DONNEES_MS = 5 * 60 * 1000;  // meteo, agenda, courses : toutes les 5 min
-  var RAFRAICHIR_LUMIERES_MS = 30 * 1000;      // lumieres : toutes les 30 s
   var DUREE_PHOTO_MS = 15 * 1000;              // une photo toutes les 15 s
   var RECHARGEMENT_HEURE = 3;                  // rechargement complet de la page a 3 h du matin
 
@@ -292,46 +291,27 @@
     cachee.src = photos[indexPhoto];
   }
 
-  /* ---------- Lumieres ---------- */
-  var enAttente = false;
-  function afficherLumieres(l) {
-    var liste = l.lumieres || [];
-    var html = '';
-    for (var i = 0; i < liste.length; i++) {
-      html += '<button class="lumiere' + (liste[i].allumee ? ' allumee' : '') + '" data-id="' +
-        echapper(liste[i].id) + '">' + (liste[i].allumee ? '💡 ' : '') + echapper(liste[i].nom) + '</button>';
+  /* ---------- Horoscope du jour (horoscope.js) : recalcule chaque minute, change a minuit ---------- */
+  var horoscopeDu = '';
+  function afficherHoroscope() {
+    var d = new Date(), cle = d.toDateString();
+    if (cle === horoscopeDu) { return; }
+    horoscopeDu = cle;
+    var signes = Horoscope.duJour(d), html = '';
+    for (var i = 0; i < signes.length; i++) {
+      var s = signes[i], etoiles = '';
+      for (var e = 1; e <= 5; e++) { etoiles += e <= s.etoiles ? '★' : '<span class="eteinte">★</span>'; }
+      html += '<div class="signe"><div class="entete"><span class="symbole">' + s.symbole + '</span>' +
+        echapper(s.nom) + '<span class="etoiles">' + etoiles + '</span></div>' +
+        '<div class="texte">' + echapper(s.texte) + '</div></div>';
     }
-    $('lumieres').innerHTML = html;
-  }
-  var lumieresChargees = false;
-  function chargerLumieres() {
-    if (enAttente || (STATIQUE && lumieresChargees)) { return; }  // en ligne : ne pas ecraser les bascules
-    lumieresChargees = true;
-    charger('lumieres', afficherLumieres);
+    $('horoscope').innerHTML = html;
   }
 
   /* ---------- Heure de la derniere publication par le PC ---------- */
   function afficherMaj(m) {
     $('maj').textContent = m.texte ? 'Mis à jour ' + m.texte : '';
   }
-  $('lumieres').addEventListener('click', function (ev) {
-    var b = ev.target;
-    while (b && b !== this && !b.getAttribute('data-id')) { b = b.parentNode; }
-    if (!b || b === this) { return; }
-    if (STATIQUE) {  // version en ligne : simple bascule a l'ecran en attendant la vraie domotique
-      var allumee = b.className.indexOf('allumee') < 0;
-      b.className = 'lumiere' + (allumee ? ' allumee' : '');
-      b.textContent = (allumee ? '💡 ' : '') + b.textContent.replace('💡 ', '');
-      return;
-    }
-    b.className += ' attente';
-    enAttente = true;
-    appeler('POST', '/api/lumieres/' + encodeURIComponent(b.getAttribute('data-id')), function (err, donnees) {
-      enAttente = false;
-      signaler('lumières', !!err);
-      if (!err) { afficherLumieres(donnees); } else { chargerLumieres(); }
-    });
-  });
 
   /* ---------- Demarrage et mises a jour automatiques ---------- */
   function chargerDonnees() {
@@ -351,10 +331,10 @@
   });
   demarrerCourses();
   chargerDonnees();
-  chargerLumieres();
+  afficherHoroscope();
   setInterval(meteoDirecte, METEO_DIRECTE_MS);
   setInterval(chargerDonnees, RAFRAICHIR_DONNEES_MS);
-  setInterval(chargerLumieres, RAFRAICHIR_LUMIERES_MS);
+  setInterval(afficherHoroscope, 60 * 1000);
   setInterval(photoSuivante, DUREE_PHOTO_MS);
   setInterval(marquerAgenda, 60 * 1000);
 })();
