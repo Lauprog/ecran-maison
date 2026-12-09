@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<meta name="theme-color" content="#16101a">
+<link rel="apple-touch-icon" sizes="180x180" href="icone-180.png">
+<title>Courses</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #16101a; color: #fffbe6;
+               font-family: -apple-system, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+               -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 30px; margin: 8px 0 14px; color: #ffd60a; }
+  h1 small { font-size: 14px; font-weight: 400; color: #ff9fd0; margin-left: 8px; }
+  form { display: flex; margin-bottom: 14px; }
+  input { flex: 1; min-width: 0; height: 50px; padding: 0 14px; margin-right: 10px; font-size: 20px;
+          color: #fffbe6; background: #26182c; border: 1px solid #4a3352; border-radius: 14px;
+          -webkit-appearance: none; outline: none; }
+  input::-webkit-input-placeholder { color: #b58aa8; }
+  form button { width: 56px; height: 50px; font-size: 30px; font-weight: 700; color: #16101a;
+                background: #ffd60a; border: 0; border-radius: 14px; -webkit-appearance: none; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; min-height: 54px; border-bottom: 1px solid #2f2236;
+       font-size: 21px; cursor: pointer; }
+  li .case { width: 28px; height: 28px; margin-right: 14px; border: 2px solid #ff3d9a; border-radius: 8px;
+             display: flex; align-items: center; justify-content: center; font-size: 18px; color: #16101a; flex: none; }
+  li .nom { flex: 1; word-break: break-word; padding: 8px 0; }
+  li .suppr { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: #b58aa8;
+              font-size: 22px; -webkit-appearance: none; }
+  li.fait .nom { text-decoration: line-through; opacity: 0.45; }
+  li.fait .case { background: #ff3d9a; }
+  .vide { color: #b58aa8; justify-content: center; cursor: default; }
+  #vider { display: none; margin-top: 18px; width: 100%; height: 48px; font-size: 17px; font-weight: 600;
+           color: #fffbe6; background: transparent; border: 1px solid #ff9fd0; border-radius: 14px; -webkit-appearance: none; }
+  #etat { margin-top: 16px; font-size: 14px; color: #b58aa8; text-align: center; }
+  #etat.erreur { color: #ff6b6b; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Courses <small id="compte"></small></h1>
+  <form id="ajout" autocomplete="off">
+    <input id="texte" type="text" placeholder="Ajouter un article…" maxlength="60" autocapitalize="sentences" enterkeyhint="done">
+    <button type="submit" aria-label="Ajouter">+</button>
+  </form>
+  <ul id="liste"><li class="vide">Chargement…</li></ul>
+  <button type="button" id="vider">Retirer les articles cochés</button>
+  <div id="etat"></div>
+</main>
+<script src="commun.js?v=20261209110032"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var echapper = Commun.echapper;
+
+  if (!Commun.listePartagee()) {
+    $('liste').innerHTML = '<li class="vide">Ouvre d\'abord le lien « téléphone » du fichier lien-tablette.txt</li>';
+    return;
+  }
+
+  function afficher(l) {
+    var art = Commun.trier(l.articles || []), html = '', reste = 0, coches = 0;
+    for (var i = 0; i < art.length; i++) {
+      if (art[i].fait) { coches++; } else { reste++; }
+      html += '<li data-id="' + echapper(art[i].id) + '"' + (art[i].fait ? ' class="fait"' : '') + '>' +
+        '<span class="case">' + (art[i].fait ? '✓' : '') + '</span>' +
+        '<span class="nom">' + echapper(art[i].nom) + '</span>' +
+        '<button type="button" class="suppr" aria-label="Supprimer">✕</button></li>';
+    }
+    $('liste').innerHTML = html || '<li class="vide">Rien à acheter 🎉</li>';
+    $('compte').textContent = art.length ? reste + ' à acheter' : '';
+    $('vider').style.display = coches ? 'block' : 'none';
+  }
+
+  function etat(err, enAttente) {
+    var d = new Date(), h = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    $('etat').className = err ? 'erreur' : '';
+    $('etat').textContent = err ?
+      (err.message === 'cle incorrecte' ? 'Clé incorrecte : rouvre le lien « téléphone » de lien-tablette.txt' :
+       'Pas de connexion (' + err.message + ')' + (enAttente ? ' — ' + enAttente + ' changement(s) en attente' : '')) :
+      'Synchronisé à ' + h;
+  }
+
+  var liste = Commun.ListeCourses(afficher, etat);
+
+  $('ajout').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    liste.ajouter($('texte').value);
+    $('texte').value = '';
+  });
+  $('liste').addEventListener('click', function (ev) {
+    var el = ev.target, li = el;
+    while (li && li !== this && !li.getAttribute('data-id')) { li = li.parentNode; }
+    if (!li || li === this) { return; }
+    var id = li.getAttribute('data-id');
+    if (el.className === 'suppr') { liste.supprimer(id); }
+    else { liste.cocher(id, li.className.indexOf('fait') < 0); }
+  });
+  $('vider').addEventListener('click', function () { liste.retirerCoches(); });
+
+  // a jour quand on revient sur la page, puis toutes les 10 s tant qu'elle est affichee
+  liste.synchro();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { liste.synchro(); } });
+  setInterval(function () { if (!document.hidden) { liste.synchro(); } }, 10 * 1000);
+})();
+</script>
+</body>
+</html>
