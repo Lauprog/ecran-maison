@@ -12,6 +12,7 @@
   var RECHARGEMENT_HEURE = 3;                  // rechargement complet de la page a 3 h du matin
 
   var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
   var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
               'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -109,8 +110,53 @@
     }
   }
 
-  /* ---------- Meteo ---------- */
+  /* ---------- Meteo ----------
+     1. Le PC publie la meteo (donnees/meteo.json) a chaque publication, avec les coordonnees.
+     2. Entre deux publications, l'iPad demande lui-meme la meteo a Open-Meteo toutes les 15 min
+        (gratuit, sans cle). S'il n'y arrive pas, il garde la version publiee par le PC. */
+  var METEO_DIRECTE_MS = 15 * 60 * 1000;
+  var codesMeteo = null, meteoPubliee = null, meteoDirecteA = 0;
+
+  function afficherMeteoPubliee(m) {
+    meteoPubliee = m;
+    // ne pas remplacer une meteo directe recente par la version (plus ancienne) du PC
+    if (Date.now() - meteoDirecteA > 2 * METEO_DIRECTE_MS) { afficherMeteo(m); }
+    if (!meteoDirecteA) { meteoDirecte(); }
+  }
+
+  function meteoDirecte() {
+    var m = meteoPubliee;
+    if (!m || !m.latitude || !codesMeteo) { return; }
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(m.latitude) +
+      '&longitude=' + encodeURIComponent(m.longitude) +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=4';
+    appeler('GET', url, function (err, r) {
+      if (err || !r.current || !r.daily) { return; }  // silencieux : on garde la meteo publiee
+      var c = r.current, d = r.daily;
+      var info = codesMeteo[String(c.weather_code)] || {};
+      var prev = [];
+      for (var i = 1; i < d.time.length; i++) {
+        var p = d.time[i].split('-');
+        var jour = (i === 1) ? 'Demain' :
+          JOURS_COURTS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+        prev.push({ jour: jour, icone: (codesMeteo[String(d.weather_code[i])] || {}).jour || '',
+                    min: d.temperature_2m_min[i], max: d.temperature_2m_max[i] });
+      }
+      meteoDirecteA = Date.now();
+      afficherMeteo({
+        lieu: m.lieu, temperature: c.temperature_2m, ressenti: c.apparent_temperature,
+        description: info.texte || '', icone: c.is_day ? info.jour : (info.nuit || info.jour),
+        humidite: c.relative_humidity_2m, vent: c.wind_speed_10m,
+        min: d.temperature_2m_min[0], max: d.temperature_2m_max[0],
+        previsions: prev, releve: c.time.substr(11, 5)
+      });
+      $('meteo-exemple').className = 'badge';
+    });
+  }
+
   function afficherMeteo(m) {
+    $('meteo-releve').textContent = m.releve ? 'à ' + m.releve : '';
     $('meteo-lieu').textContent = m.lieu || 'Météo';
     $('meteo-icone').textContent = m.icone || '';
     $('meteo-temp').textContent = Math.round(m.temperature) + '°';
@@ -240,7 +286,7 @@
 
   /* ---------- Demarrage et mises a jour automatiques ---------- */
   function chargerDonnees() {
-    charger('meteo', afficherMeteo);
+    charger('meteo', afficherMeteoPubliee);
     charger('agenda', afficherAgenda);
     charger('courses', afficherCourses);
     charger('photos', afficherPhotos);
@@ -251,8 +297,12 @@
   var dg = $('diag');            // le script tourne : on retire le message de chargement
   if (dg) { dg.style.display = 'none'; }
   setInterval(tic, 1000);
+  appeler('GET', 'codes-meteo.json', function (err, codes) {
+    if (!err) { codesMeteo = codes; meteoDirecte(); }
+  });
   chargerDonnees();
   chargerLumieres();
+  setInterval(meteoDirecte, METEO_DIRECTE_MS);
   setInterval(chargerDonnees, RAFRAICHIR_DONNEES_MS);
   setInterval(chargerLumieres, RAFRAICHIR_LUMIERES_MS);
   setInterval(photoSuivante, DUREE_PHOTO_MS);
