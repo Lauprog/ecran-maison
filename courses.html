@@ -34,6 +34,9 @@
               font-size: 22px; -webkit-appearance: none; }
   li.fait .nom { text-decoration: line-through; opacity: 0.45; }
   li.fait .case { background: #ff3d9a; }
+  li.rayon { min-height: 0; padding: 18px 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.06em;
+             text-transform: uppercase; color: #ff9fd0; border-bottom: 0; cursor: default; }
+  li.rayon:first-child { padding-top: 4px; }
   .vide { color: #b58aa8; justify-content: center; cursor: default; }
   #vider { display: none; margin-top: 18px; width: 100%; height: 48px; font-size: 17px; font-weight: 600;
            color: #fffbe6; background: transparent; border: 1px solid #ff9fd0; border-radius: 14px; -webkit-appearance: none; }
@@ -52,7 +55,7 @@
   <button type="button" id="vider">Retirer les articles cochés</button>
   <div id="etat"></div>
 </main>
-<script src="commun.js?v=20261209110032"></script>
+<script src="commun.js?v=20261209113008"></script>
 <script>
 (function () {
   'use strict';
@@ -65,9 +68,12 @@
   }
 
   function afficher(l) {
-    var art = Commun.trier(l.articles || []), html = '', reste = 0, coches = 0;
+    var art = Commun.trier(l.articles || []), html = '', reste = 0, coches = 0, titre = '';
     for (var i = 0; i < art.length; i++) {
       if (art[i].fait) { coches++; } else { reste++; }
+      // un titre a chaque nouveau rayon, puis "Dans le caddie" pour les articles coches
+      var t = art[i].fait ? '✅ Dans le caddie' : art[i].rayon.icone + ' ' + art[i].rayon.nom;
+      if (t !== titre) { titre = t; html += '<li class="rayon">' + echapper(t) + '</li>'; }
       html += '<li data-id="' + echapper(art[i].id) + '"' + (art[i].fait ? ' class="fait"' : '') + '>' +
         '<span class="case">' + (art[i].fait ? '✓' : '') + '</span>' +
         '<span class="nom">' + echapper(art[i].nom) + '</span>' +
