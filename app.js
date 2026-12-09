@@ -40,76 +40,21 @@
     if (a) { a.textContent = 'Erreur : ' + msg; a.className = 'visible'; }
   };
 
-  /* ---------- Acces au serveur ---------- */
-  function appeler(methode, url, rappel) {
-    var xhr = new XMLHttpRequest();
-    xhr.open(methode, url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), true);
-    xhr.timeout = 15000;
-    xhr.onload = function () {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        var donnees;
-        try { donnees = JSON.parse(xhr.responseText); } catch (e) { rappel(e); return; }
-        rappel(null, donnees);
-      } else {
-        rappel(new Error('HTTP ' + xhr.status));
-      }
-    };
-    xhr.onerror = function () { rappel(new Error('reseau')); };
-    xhr.ontimeout = function () { rappel(new Error('delai')); };
-    xhr.send();
-  }
+  /* ---------- Acces au serveur, cle et chiffrement : voir commun.js ---------- */
+  var appeler = Commun.appeler;
 
   // Sur GitHub Pages, la page est "statique" : les donnees sont des fichiers publies
   // par le PC (2 fois par jour) et les boutons ne peuvent pas encore piloter la maison.
   var STATIQUE = window.location.hostname.indexOf('github.io') >= 0 ||
                  /[?&]statique=1/.test(window.location.search);
 
-  /* ---------- Cle de lecture des donnees chiffrees (agenda, courses) ----------
-     Elle arrive par le lien de la tablette (#cle=...) et reste memorisee sur l'iPad.
-     Elle n'est jamais envoyee a GitHub (la partie apres # ne quitte pas l'appareil). */
-  var CLE = null;
-  (function () {
-    var m = /[#&]cle=([^&]*)/i.exec(window.location.hash), saisie = null;
-    if (m) {
-      // tolerant a la saisie a la main : majuscules, espaces, tirets en trop sont ignores
-      try { saisie = decodeURIComponent(m[1]); } catch (e) { saisie = m[1]; }
-      saisie = saisie.toLowerCase().replace(/[^a-z0-9]/g, '');
+  function messageCle(e) {
+    var CLE = Commun.cle();
+    if (!CLE) { return 'Clé de lecture absente : ouvre le lien de lien-tablette.txt sur l\'iPad'; }
+    if (e.message === 'cle incorrecte') {
+      return 'Clé de lecture incorrecte (' + CLE.length + ' caractères reçus sur 24) : rouvre le lien de lien-tablette.txt';
     }
-    try {
-      if (saisie) { CLE = saisie; localStorage.setItem('cle', CLE); }
-      else { CLE = localStorage.getItem('cle'); }
-    } catch (e) { CLE = saisie; }
-  })();
-
-  function base64VersOctets(s) {
-    var bin = atob(s), o = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) { o[i] = bin.charCodeAt(i); }
-    return o;
-  }
-  function empreinte(texte) {
-    return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte));
-  }
-  // AES-256-CBC + signature HMAC-SHA256, meme methode que publier.ps1
-  function dechiffrer(paquet, rappel) {
-    if (!CLE) { rappel(new Error('cle absente')); return; }
-    if (!window.crypto || !window.crypto.subtle) { rappel(new Error('chiffrement non pris en charge')); return; }
-    var sub = window.crypto.subtle;
-    var iv = base64VersOctets(paquet.iv), chiffre = base64VersOctets(paquet.donnees), mac = base64VersOctets(paquet.mac);
-    Promise.all([empreinte('chiffrement:' + CLE), empreinte('signature:' + CLE)]).then(function (k) {
-      return Promise.all([
-        sub.importKey('raw', k[0], { name: 'AES-CBC' }, false, ['decrypt']),
-        sub.importKey('raw', k[1], { name: 'HMAC', hash: { name: 'SHA-256' } }, false, ['verify'])
-      ]);
-    }).then(function (cles) {
-      var signe = new Uint8Array(iv.length + chiffre.length);
-      signe.set(iv); signe.set(chiffre, iv.length);
-      return sub.verify('HMAC', cles[1], mac, signe).then(function (ok) {
-        if (!ok) { throw new Error('cle incorrecte'); }
-        return sub.decrypt({ name: 'AES-CBC', iv: iv }, cles[0], chiffre);
-      });
-    }).then(function (clair) {
-      rappel(null, JSON.parse(new TextDecoder('utf-8').decode(clair)));
-    }).catch(function (e) { rappel(e); });
+    return 'Lecture impossible : ' + e.message;
   }
 
   function charger(nom, afficher) {
@@ -122,13 +67,8 @@
         if (badge) { badge.className = d.exemple ? 'badge visible' : 'badge'; }
       }
       if (!donnees.chiffre) { montrer(donnees); return; }
-      dechiffrer(donnees, function (e, clair) {
-        var msg;
-        if (!CLE) { msg = 'Clé de lecture absente : ouvre le lien de lien-tablette.txt sur l\'iPad'; }
-        else if (e && e.message === 'cle incorrecte') {
-          msg = 'Clé de lecture incorrecte (' + CLE.length + ' caractères reçus sur 24) : rouvre le lien de lien-tablette.txt';
-        } else if (e) { msg = 'Lecture impossible : ' + e.message; }
-        signaler('clé', !!e, msg);
+      Commun.dechiffrer(donnees, function (e, clair) {
+        signaler('clé', !!e, e ? messageCle(e) : '');
         if (!e) { montrer(clair); }
       });
     });
@@ -282,22 +222,55 @@
     $('agenda').innerHTML = html;
   }
 
-  /* ---------- Courses ---------- */
+  /* ---------- Courses ----------
+     Liste partagee avec le telephone (commun.js) : on touche un article pour le cocher,
+     la case du bas sert a en ajouter. Sans liste partagee configuree : exemple publie par le PC. */
+  var courses = null;
   function afficherCourses(c) {
-    var art = (c.articles || []).slice(0);
-    art.sort(function (x, y) { return (x.fait ? 1 : 0) - (y.fait ? 1 : 0); });  // a acheter d'abord
-    // 7 lignes tiennent dans le cadre ; au-dela, 2 colonnes (14 articles), puis "+ N autres"
-    var deuxColonnes = art.length > 7, max = deuxColonnes ? 14 : 7;
+    var art = Commun.trier(c.articles || []);
+    // 5 lignes tiennent au-dessus de la case d'ajout ; au-dela, 2 colonnes (10), puis "+ N autres"
+    var deuxColonnes = art.length > 5, max = deuxColonnes ? 10 : 5;
     var place = art.length > max ? max - 1 : max;
     var html = '';
     for (var i = 0; i < art.length && i < place; i++) {
-      html += '<li' + (art[i].fait ? ' class="fait"' : '') + '><span class="puce">•</span>' +
-        echapper(art[i].nom) + '</li>';
+      html += '<li' + (art[i].fait ? ' class="fait"' : '') + (art[i].id ? ' data-id="' + echapper(art[i].id) + '"' : '') +
+        '><span class="puce">' + (art[i].fait ? '✓' : '•') + '</span>' + echapper(art[i].nom) + '</li>';
     }
     if (art.length > place) { html += '<li class="vide">+ ' + (art.length - place) + ' autre(s)</li>'; }
     if (!html) { html = '<li class="vide">' + (c.erreur ? echapper(c.erreur) : 'Rien à acheter 🎉') + '</li>'; }
     $('courses').className = 'liste' + (deuxColonnes ? ' deux-colonnes' : '');
     $('courses').innerHTML = html;
+    var coches = 0;
+    for (i = 0; i < art.length; i++) { if (art[i].fait) { coches++; } }
+    $('courses-vider').style.display = (courses && coches) ? '' : 'none';
+  }
+
+  function demarrerCourses() {
+    if (!Commun.listePartagee()) {   // pas encore de liste partagee : exemple en lecture seule
+      $('courses-ajout').style.display = 'none';
+      charger('courses', afficherCourses);
+      return;
+    }
+    courses = Commun.ListeCourses(afficherCourses, function (err) {
+      signaler('liste de courses', !!err, err ? (err.message === 'cle incorrecte' ? messageCle(err) :
+        'Liste de courses non synchronisée (' + err.message + ') — nouvel essai automatique') : '');
+    });
+    $('courses').addEventListener('click', function (ev) {
+      var li = ev.target;
+      while (li && li !== this && !li.getAttribute('data-id')) { li = li.parentNode; }
+      if (!li || li === this) { return; }
+      courses.cocher(li.getAttribute('data-id'), li.className.indexOf('fait') < 0);
+    });
+    $('courses-ajout').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var champ = $('courses-texte');
+      courses.ajouter(champ.value);
+      champ.value = '';
+      champ.blur();   // referme le clavier
+    });
+    $('courses-vider').addEventListener('click', function () { courses.retirerCoches(); });
+    courses.synchro();
+    setInterval(function () { courses.synchro(); }, 30 * 1000);   // changements faits sur le telephone
   }
 
   /* ---------- Photos (fondu enchaine, change toutes les 15 s) ---------- */
@@ -364,7 +337,7 @@
   function chargerDonnees() {
     charger('meteo', afficherMeteoPubliee);
     charger('agenda', afficherAgenda);
-    charger('courses', afficherCourses);
+    if (!courses) { charger('courses', afficherCourses); }
     charger('photos', afficherPhotos);
     charger('maj', afficherMaj);
   }
@@ -376,6 +349,7 @@
   appeler('GET', 'codes-meteo.json', function (err, codes) {
     if (!err) { codesMeteo = codes; meteoDirecte(); }
   });
+  demarrerCourses();
   chargerDonnees();
   chargerLumieres();
   setInterval(meteoDirecte, METEO_DIRECTE_MS);
