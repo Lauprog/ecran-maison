@@ -234,7 +234,7 @@
     var html = '';
     for (var i = 0; i < art.length && i < place; i++) {
       html += '<li' + (art[i].fait ? ' class="fait"' : '') + (art[i].id ? ' data-id="' + echapper(art[i].id) + '"' : '') +
-        '><span class="puce">' + (art[i].fait ? '✓' : '•') + '</span>' + echapper(art[i].nom) + '</li>';
+        '><span class="puce">' + (art[i].fait ? '✓' : art[i].rayon.icone) + '</span>' + echapper(art[i].nom) + '</li>';
     }
     if (art.length > place) { html += '<li class="vide">+ ' + (art.length - place) + ' autre(s)</li>'; }
     if (!html) { html = '<li class="vide">' + (c.erreur ? echapper(c.erreur) : 'Rien à acheter 🎉') + '</li>'; }
