@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- Plein ecran depuis l'ecran d'accueil (iPad Mini 2 : 1024x768 points en paysage).
+     "black" : la barre d'etat (heure, batterie) reste au-dessus de la page sans la recouvrir. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Maison">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" sizes="152x152" href="icone-152.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icone-180.png">
+<title>Tableau de bord</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-flashy">
+<div id="ecran">
+
+  <section class="carte" id="bloc-heure">
+    <div id="heure">--:--</div>
+    <div id="date">&nbsp;</div>
+  </section>
+
+  <section class="carte" id="bloc-meteo">
+    <h2><span id="meteo-lieu">Météo</span> <span class="badge" id="meteo-exemple">exemple</span></h2>
+    <div class="meteo-actuelle">
+      <span id="meteo-icone"></span>
+      <span id="meteo-temp">--°</span>
+    </div>
+    <div id="meteo-detail"></div>
+    <div id="meteo-previsions"></div>
+  </section>
+
+  <section class="carte" id="bloc-agenda">
+    <h2>Aujourd'hui <span class="badge" id="agenda-exemple">exemple</span></h2>
+    <ul id="agenda" class="liste"></ul>
+  </section>
+
+  <section class="carte" id="bloc-courses">
+    <h2>Courses <span class="badge" id="courses-exemple">exemple</span></h2>
+    <ul id="courses" class="liste"></ul>
+  </section>
+
+  <section class="carte" id="bloc-photos">
+    <img id="photo-a" class="photo visible" alt="">
+    <img id="photo-b" class="photo" alt="">
+    <div id="maj"></div>
+  </section>
+
+  <section class="carte" id="bloc-lumieres">
+    <h2>Lumières <span class="badge" id="lumieres-exemple">exemple</span></h2>
+    <div id="lumieres"></div>
+  </section>
+
+</div>
+<div id="alerte"></div>
+<script src="app.js"></script>
+</body>
+</html>
