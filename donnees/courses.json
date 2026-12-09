@@ -1,0 +1,12 @@
+{
+  "exemple": true,
+  "articles": [
+    { "nom": "Pain", "fait": false },
+    { "nom": "Lait", "fait": false },
+    { "nom": "Clémentines", "fait": false },
+    { "nom": "Fromage râpé", "fait": true },
+    { "nom": "Café", "fait": false },
+    { "nom": "Papier cadeau", "fait": false },
+    { "nom": "Lessive", "fait": true }
+  ]
+}
