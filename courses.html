@@ -32,6 +32,9 @@
   li .nom { flex: 1; word-break: break-word; padding: 8px 0; }
   li .suppr { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: #b58aa8;
               font-size: 22px; -webkit-appearance: none; }
+  li .drive { flex: none; width: 44px; height: 44px; line-height: 44px; text-align: center; font-size: 20px;
+              text-decoration: none; border-radius: 12px; }
+  li .drive:active { background: #2f2236; }
   li.fait .nom { text-decoration: line-through; opacity: 0.45; }
   li.fait .case { background: #ff3d9a; }
   li.rayon { min-height: 0; padding: 18px 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.06em;
@@ -67,7 +70,9 @@
     return;
   }
 
+  var derniere = null;
   function afficher(l) {
+    derniere = l;
     var art = Commun.trier(l.articles || []), html = '', reste = 0, coches = 0, titre = '';
     for (var i = 0; i < art.length; i++) {
       if (art[i].fait) { coches++; } else { reste++; }
@@ -77,6 +82,8 @@
       html += '<li data-id="' + echapper(art[i].id) + '"' + (art[i].fait ? ' class="fait"' : '') + '>' +
         '<span class="case">' + (art[i].fait ? '✓' : '') + '</span>' +
         '<span class="nom">' + echapper(art[i].nom) + '</span>' +
+        (RECHERCHE && !art[i].fait ? '<a class="drive" target="_blank" rel="noopener" aria-label="Chercher sur Leclerc Drive" href="' +
+          echapper(RECHERCHE + encodeURIComponent(art[i].nom)) + '">🔍</a>' : '') +
         '<button type="button" class="suppr" aria-label="Supprimer">✕</button></li>';
     }
     $('liste').innerHTML = html || '<li class="vide">Rien à acheter 🎉</li>';
@@ -95,6 +102,15 @@
 
   var liste = Commun.ListeCourses(afficher, etat);
 
+  // Adresse de recherche du drive Leclerc (publiee par le PC, reglage LECLERC_DRIVE du fichier .env)
+  var RECHERCHE = '';
+  Commun.appeler('GET', 'donnees/drive.json', function (err, d) {
+    if (!err && d && /^https:\/\/[a-z0-9-]+\.leclercdrive\.fr\//.test(d.recherche || '')) {
+      RECHERCHE = d.recherche;
+      if (derniere) { afficher(derniere); }
+    }
+  });
+
   $('ajout').addEventListener('submit', function (ev) {
     ev.preventDefault();
     liste.ajouter($('texte').value);
@@ -102,6 +118,7 @@
   });
   $('liste').addEventListener('click', function (ev) {
     var el = ev.target, li = el;
+    if (el.className === 'drive') { return; }   // la loupe ouvre le drive sans cocher l'article
     while (li && li !== this && !li.getAttribute('data-id')) { li = li.parentNode; }
     if (!li || li === this) { return; }
     var id = li.getAttribute('data-id');
