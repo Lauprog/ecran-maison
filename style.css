@@ -156,6 +156,7 @@ h2 {
 .liste li.encours { color: var(--accent2); font-weight: 700; }
 .liste li.fait { opacity: 0.35; text-decoration: line-through; }
 .liste li .puce { color: var(--accent2); margin-right: 10px; }
+#courses li .puce { display: inline-block; width: 1.3em; text-align: center; margin-right: 8px; font-size: 0.9em; }
 .liste .vide { color: var(--doux); font-size: 22px; }
 
 /* ---------- Photos (fondu enchaine) ---------- */
