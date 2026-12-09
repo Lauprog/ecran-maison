@@ -126,7 +126,28 @@ h2 {
 #agenda li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 1 ligne par evenement */
 #agenda .h { display: inline-block; width: 66px; text-indent: 0; }
 #agenda .h.jour { font-size: 17px; text-transform: uppercase; letter-spacing: 1px; }
-#courses li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bloc-courses { display: flex; flex-direction: column; }
+#courses { flex: 1; min-height: 0; overflow: hidden; }
+#courses li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+#courses-vider {
+  float: right; margin-top: -2px;
+  font: 600 15px -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: 0; text-transform: none;
+  color: var(--texte); background: transparent; border: 1px solid var(--doux); border-radius: 14px;
+  padding: 4px 10px; -webkit-appearance: none; outline: none; cursor: pointer;
+}
+#courses-ajout { display: flex; margin-top: 8px; }
+#courses-texte {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; margin-right: 8px;
+  font: 20px -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color: var(--texte); background: var(--fond); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+  -webkit-appearance: none; outline: none;
+}
+#courses-texte::-webkit-input-placeholder { color: var(--doux); }
+#courses-ajout button {
+  width: 44px; height: 40px; font-size: 26px; font-weight: 700; line-height: 1;
+  color: var(--fond); background: var(--accent); border: 0; border-radius: 12px;
+  -webkit-appearance: none; outline: none; cursor: pointer;
+}
 #courses.deux-colonnes { -webkit-column-count: 2; column-count: 2; -webkit-column-gap: 16px; column-gap: 16px; }
 #courses.deux-colonnes li { font-size: 21px; -webkit-column-break-inside: avoid; break-inside: avoid; }
 .liste li:last-child { border-bottom: 0; }
