@@ -1,12 +1,1 @@
-{
-  "exemple": true,
-  "articles": [
-    { "nom": "Pain", "fait": false },
-    { "nom": "Lait", "fait": false },
-    { "nom": "Clémentines", "fait": false },
-    { "nom": "Fromage râpé", "fait": true },
-    { "nom": "Café", "fait": false },
-    { "nom": "Papier cadeau", "fait": false },
-    { "nom": "Lessive", "fait": true }
-  ]
-}
+{"chiffre":true,"iv":"8E0b0rjnL16E+jaGsz/ozA==","donnees":"+9lIAg2Spe8XSEYI+R3u4P50iXfcuWBCYMwFd7c/yyfB7kTvYD57UJkTmp1Ygd6+CtsabT18NJaQMyCZRlWp1eVvql/fR09MCvQ4uFUwkPONVwNnc2YnISJBXZ+4Ww+mtiYTDwbbNeXqf3YD1LeEn4/CFROi0vOCkvL0sbUHmdIARJxdqC20LxtIYNTEyjnH0Jd60MFFZs2qUQgyAhMACPRhmuM8Mtpf23T2e3IZ0DKOPaamSjdBoLXVLeCYy0HH2eHadUb65gH9q1oDVrwtrd3Us+UwVIdv+5jg6DKsU/obdMTzsmcZr2ZuVqGWvE7dA7N3eTZ9s2xOkjc+5v3re4TQLSZ7Hyq03kS0FineaGr5Ty+yz3ERcG+rRKdxVAJIbs/Do+O8jNqQkKWYy/r8tfudWBop8Ha23OnBQilwzpJIKuSp83wezmD5D023QWM7lJUBUX4sPYgJ+efwsawrSA==","mac":"fYS8fGQM81mEA+GVLoffZHXF4fA5LvZjfGno+Nz9wFw="}
