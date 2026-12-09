@@ -12,9 +12,20 @@
 <link rel="apple-touch-icon" sizes="152x152" href="icone-152.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icone-180.png">
 <title>Tableau de bord</title>
-<link rel="stylesheet" href="style.css">
+<!-- Fond sombre et message de diagnostic meme si style.css ou app.js n'arrivent pas -->
+<style>
+  html, body { background: #0c1712; color: #f6f1e7; }
+  #diag { position: fixed; left: 0; right: 0; top: 40%; text-align: center;
+          font: 24px -apple-system, Helvetica, Arial, sans-serif; color: #f6f1e7; z-index: 10; }
+</style>
+<link rel="stylesheet" href="style.css" onerror="diagnostic('style.css introuvable')">
+<script>
+  function diagnostic(t) { var d = document.getElementById('diag'); if (d) { d.innerHTML += '<br>' + t; } }
+  window.onerror = function (msg, src, ligne) { diagnostic('Erreur : ' + msg + ' (ligne ' + ligne + ')'); };
+</script>
 </head>
 <body class="theme-flashy">
+<div id="diag">Chargement du tableau de bord… (v2)</div>
 <div id="ecran">
 
   <section class="carte" id="bloc-heure">
@@ -55,6 +66,6 @@
 
 </div>
 <div id="alerte"></div>
-<script src="app.js"></script>
+<script src="app.js" onerror="diagnostic('app.js introuvable')"></script>
 </body>
 </html>
