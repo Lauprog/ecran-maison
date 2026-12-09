@@ -69,11 +69,16 @@
      Elle n'est jamais envoyee a GitHub (la partie apres # ne quitte pas l'appareil). */
   var CLE = null;
   (function () {
-    var m = /[#&]cle=([a-z0-9-]+)/.exec(window.location.hash);
+    var m = /[#&]cle=([^&]*)/i.exec(window.location.hash), saisie = null;
+    if (m) {
+      // tolerant a la saisie a la main : majuscules, espaces, tirets en trop sont ignores
+      try { saisie = decodeURIComponent(m[1]); } catch (e) { saisie = m[1]; }
+      saisie = saisie.toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
     try {
-      if (m) { CLE = m[1].replace(/-/g, ''); localStorage.setItem('cle', CLE); }
+      if (saisie) { CLE = saisie; localStorage.setItem('cle', CLE); }
       else { CLE = localStorage.getItem('cle'); }
-    } catch (e) { if (m) { CLE = m[1].replace(/-/g, ''); } }
+    } catch (e) { CLE = saisie; }
   })();
 
   function base64VersOctets(s) {
@@ -118,8 +123,12 @@
       }
       if (!donnees.chiffre) { montrer(donnees); return; }
       dechiffrer(donnees, function (e, clair) {
-        signaler('clé', !!e, 'Clé de lecture ' + (CLE ? 'incorrecte' : 'absente') +
-          ' : ouvre le lien de lien-tablette.txt sur l\'iPad');
+        var msg;
+        if (!CLE) { msg = 'Clé de lecture absente : ouvre le lien de lien-tablette.txt sur l\'iPad'; }
+        else if (e && e.message === 'cle incorrecte') {
+          msg = 'Clé de lecture incorrecte (' + CLE.length + ' caractères reçus sur 24) : rouvre le lien de lien-tablette.txt';
+        } else if (e) { msg = 'Lecture impossible : ' + e.message; }
+        signaler('clé', !!e, msg);
         if (!e) { montrer(clair); }
       });
     });
