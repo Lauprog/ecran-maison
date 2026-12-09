@@ -1,0 +1,258 @@
+/* Tableau de bord mural.
+   Ecrit volontairement en JavaScript "ancien" (ES5 : var, function, XMLHttpRequest)
+   pour fonctionner sans risque sur Safari 12 (iPad Mini 2, iOS 12.5.8).
+   Pas de ?. ni ??, pas de fonctions flechees, pas de classes. */
+
+(function () {
+  'use strict';
+
+  var RAFRAICHIR_DONNEES_MS = 5 * 60 * 1000;  // meteo, agenda, courses : toutes les 5 min
+  var RAFRAICHIR_LUMIERES_MS = 30 * 1000;      // lumieres : toutes les 30 s
+  var DUREE_PHOTO_MS = 15 * 1000;              // une photo toutes les 15 s
+  var RECHARGEMENT_HEURE = 3;                  // rechargement complet de la page a 3 h du matin
+
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
+              'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+  function $(id) { return document.getElementById(id); }
+  function deux(n) { return (n < 10 ? '0' : '') + n; }
+  function echapper(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* ---------- Alerte en cas de probleme (jamais d'ecran blanc silencieux) ---------- */
+  var erreurs = {};
+  function signaler(source, enErreur) {
+    if (enErreur) { erreurs[source] = true; } else { delete erreurs[source]; }
+    var liste = Object.keys(erreurs);
+    var a = $('alerte');
+    if (liste.length) {
+      a.textContent = 'Serveur injoignable (' + liste.join(', ') + ') — nouvel essai automatique';
+      a.className = 'visible';
+    } else {
+      a.className = '';
+    }
+  }
+  window.onerror = function (msg) {
+    var a = $('alerte');
+    if (a) { a.textContent = 'Erreur : ' + msg; a.className = 'visible'; }
+  };
+
+  /* ---------- Acces au serveur ---------- */
+  function appeler(methode, url, rappel) {
+    var xhr = new XMLHttpRequest();
+    xhr.open(methode, url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), true);
+    xhr.timeout = 15000;
+    xhr.onload = function () {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        var donnees;
+        try { donnees = JSON.parse(xhr.responseText); } catch (e) { rappel(e); return; }
+        rappel(null, donnees);
+      } else {
+        rappel(new Error('HTTP ' + xhr.status));
+      }
+    };
+    xhr.onerror = function () { rappel(new Error('reseau')); };
+    xhr.ontimeout = function () { rappel(new Error('delai')); };
+    xhr.send();
+  }
+
+  // Sur GitHub Pages, la page est "statique" : les donnees sont des fichiers publies
+  // par le PC (2 fois par jour) et les boutons ne peuvent pas encore piloter la maison.
+  var STATIQUE = window.location.hostname.indexOf('github.io') >= 0 ||
+                 /[?&]statique=1/.test(window.location.search);
+
+  function charger(nom, afficher) {
+    appeler('GET', 'donnees/' + nom + '.json', function (err, donnees) {
+      signaler(nom, !!err);
+      if (!err) {
+        afficher(donnees);
+        var badge = $(nom + '-exemple');
+        if (badge) { badge.className = donnees.exemple ? 'badge visible' : 'badge'; }
+      }
+    });
+  }
+
+  /* ---------- Theme selon la saison ---------- */
+  function themeDuJour(d) {
+    var force = /[?&]theme=([a-z]+)/.exec(window.location.search);  // ex. ?theme=automne pour tester
+    if (force) { return force[1]; }
+    var m = d.getMonth() + 1, j = d.getDate();
+    if (m === 9 || m === 10) { return 'automne'; }                     // 01/09 - 31/10
+    if (m === 11 || m === 12) { return 'noel'; }                       // 01/11 - 31/12
+    if (m === 1 || m === 2 || (m === 3 && j <= 30)) { return 'pastel'; } // 01/01 - 30/03
+    return 'flashy';                                                   // 31/03 - 31/08
+  }
+  var DECOR = { automne: '🍂', noel: '🎄', pastel: '🌸', flashy: '☀️' };
+  var themeActuel = '';
+
+  /* ---------- Heure et date (chaque seconde) ---------- */
+  var jourAffiche = -1;
+  function tic() {
+    var d = new Date();
+    $('heure').innerHTML = deux(d.getHours()) + ':' + deux(d.getMinutes()) +
+      '<span class="secondes">' + deux(d.getSeconds()) + '</span>';
+
+    if (d.getDate() !== jourAffiche) {
+      jourAffiche = d.getDate();
+      var theme = themeDuJour(d);
+      $('date').textContent = JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()] +
+        ' ' + d.getFullYear() + '  ' + (DECOR[theme] || '');
+      if (theme !== themeActuel) { themeActuel = theme; document.body.className = 'theme-' + theme; }
+      charger('agenda', afficherAgenda);  // nouveau jour : nouvel agenda
+    }
+
+    if (d.getMinutes() === 0 && d.getSeconds() === 0) { marquerAgenda(); }
+    if (d.getHours() === RECHARGEMENT_HEURE && d.getMinutes() === 0 && d.getSeconds() === 0) {
+      window.location.reload();
+    }
+  }
+
+  /* ---------- Meteo ---------- */
+  function afficherMeteo(m) {
+    $('meteo-lieu').textContent = m.lieu || 'Météo';
+    $('meteo-icone').textContent = m.icone || '';
+    $('meteo-temp').textContent = Math.round(m.temperature) + '°';
+    $('meteo-detail').innerHTML =
+      echapper(m.description) + ' · ressenti ' + Math.round(m.ressenti) + '°<br>' +
+      'min ' + Math.round(m.min) + '° · max ' + Math.round(m.max) + '° · vent ' + Math.round(m.vent) + ' km/h';
+    var html = '';
+    var p = m.previsions || [];
+    for (var i = 0; i < p.length; i++) {
+      html += '<div class="prevision"><span class="icone">' + echapper(p[i].icone) + '</span>' +
+        '<span class="jour">' + echapper(p[i].jour) + '</span><br>' +
+        Math.round(p[i].min) + '° / ' + Math.round(p[i].max) + '°</div>';
+    }
+    $('meteo-previsions').innerHTML = html;
+  }
+
+  /* ---------- Agenda du jour ---------- */
+  var evenements = [];
+  function aujourdhui() {
+    var d = new Date();
+    return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate());
+  }
+  function afficherAgenda(a) {
+    // Le fichier contient plusieurs jours (publie le soir pour le lendemain) :
+    // on ne garde que les evenements d'aujourd'hui (ou sans date = exemples).
+    var jour = aujourdhui(), tous = a.evenements || [];
+    evenements = [];
+    for (var k = 0; k < tous.length; k++) {
+      if (!tous[k].date || tous[k].date === jour) { evenements.push(tous[k]); }
+    }
+    var html = '';
+    for (var i = 0; i < evenements.length; i++) {
+      var e = evenements[i];
+      html += '<li data-debut="' + echapper(e.debut) + '" data-fin="' + echapper(e.fin || '') + '">' +
+        '<span class="h">' + echapper(e.debut) + '</span>' + echapper(e.titre) + '</li>';
+    }
+    $('agenda').innerHTML = html || '<li class="vide">Rien de prévu aujourd\'hui</li>';
+    marquerAgenda();
+  }
+  function marquerAgenda() {
+    var d = new Date();
+    var maintenant = deux(d.getHours()) + ':' + deux(d.getMinutes());
+    var items = $('agenda').getElementsByTagName('li');
+    for (var i = 0; i < items.length; i++) {
+      var debut = items[i].getAttribute('data-debut');
+      if (!debut) { continue; }
+      var fin = items[i].getAttribute('data-fin') || debut;
+      var cls = '';
+      if (fin < maintenant && fin !== debut) { cls = 'passe'; }
+      else if (fin === debut && debut < maintenant) { cls = 'passe'; }
+      else if (debut <= maintenant && maintenant < fin) { cls = 'encours'; }
+      items[i].className = cls;
+    }
+  }
+
+  /* ---------- Courses ---------- */
+  function afficherCourses(c) {
+    var art = (c.articles || []).slice(0);
+    art.sort(function (x, y) { return (x.fait ? 1 : 0) - (y.fait ? 1 : 0); });  // a acheter d'abord
+    var html = '';
+    for (var i = 0; i < art.length; i++) {
+      html += '<li' + (art[i].fait ? ' class="fait"' : '') + '><span class="puce">•</span>' +
+        echapper(art[i].nom) + '</li>';
+    }
+    $('courses').innerHTML = html || '<li class="vide">Liste vide</li>';
+  }
+
+  /* ---------- Photos (fondu enchaine, change toutes les 15 s) ---------- */
+  var photos = [], indexPhoto = 0, imageVisible = 'a';
+  function afficherPhotos(p) {
+    photos = p.photos || [];
+    if (photos.length && !$('photo-a').getAttribute('src')) { $('photo-a').src = photos[0]; }
+  }
+  function photoSuivante() {
+    if (photos.length < 2) { return; }
+    indexPhoto = (indexPhoto + 1) % photos.length;
+    var cachee = $(imageVisible === 'a' ? 'photo-b' : 'photo-a');
+    var montree = $(imageVisible === 'a' ? 'photo-a' : 'photo-b');
+    cachee.onload = function () {
+      cachee.className = 'photo visible';
+      montree.className = 'photo';
+      imageVisible = (imageVisible === 'a') ? 'b' : 'a';
+    };
+    cachee.src = photos[indexPhoto];
+  }
+
+  /* ---------- Lumieres ---------- */
+  var enAttente = false;
+  function afficherLumieres(l) {
+    var liste = l.lumieres || [];
+    var html = '';
+    for (var i = 0; i < liste.length; i++) {
+      html += '<button class="lumiere' + (liste[i].allumee ? ' allumee' : '') + '" data-id="' +
+        echapper(liste[i].id) + '">' + (liste[i].allumee ? '💡 ' : '') + echapper(liste[i].nom) + '</button>';
+    }
+    $('lumieres').innerHTML = html;
+  }
+  var lumieresChargees = false;
+  function chargerLumieres() {
+    if (enAttente || (STATIQUE && lumieresChargees)) { return; }  // en ligne : ne pas ecraser les bascules
+    lumieresChargees = true;
+    charger('lumieres', afficherLumieres);
+  }
+
+  /* ---------- Heure de la derniere publication par le PC ---------- */
+  function afficherMaj(m) {
+    $('maj').textContent = m.texte ? 'Mis à jour ' + m.texte : '';
+  }
+  $('lumieres').addEventListener('click', function (ev) {
+    var b = ev.target;
+    while (b && b !== this && !b.getAttribute('data-id')) { b = b.parentNode; }
+    if (!b || b === this) { return; }
+    if (STATIQUE) {  // version en ligne : simple bascule a l'ecran en attendant la vraie domotique
+      var allumee = b.className.indexOf('allumee') < 0;
+      b.className = 'lumiere' + (allumee ? ' allumee' : '');
+      b.textContent = (allumee ? '💡 ' : '') + b.textContent.replace('💡 ', '');
+      return;
+    }
+    b.className += ' attente';
+    enAttente = true;
+    appeler('POST', '/api/lumieres/' + encodeURIComponent(b.getAttribute('data-id')), function (err, donnees) {
+      enAttente = false;
+      signaler('lumières', !!err);
+      if (!err) { afficherLumieres(donnees); } else { chargerLumieres(); }
+    });
+  });
+
+  /* ---------- Demarrage et mises a jour automatiques ---------- */
+  function chargerDonnees() {
+    charger('meteo', afficherMeteo);
+    charger('agenda', afficherAgenda);
+    charger('courses', afficherCourses);
+    charger('photos', afficherPhotos);
+    charger('maj', afficherMaj);
+  }
+
+  tic();
+  setInterval(tic, 1000);
+  chargerDonnees();
+  chargerLumieres();
+  setInterval(chargerDonnees, RAFRAICHIR_DONNEES_MS);
+  setInterval(chargerLumieres, RAFRAICHIR_LUMIERES_MS);
+  setInterval(photoSuivante, DUREE_PHOTO_MS);
+  setInterval(marquerAgenda, 60 * 1000);
+})();
