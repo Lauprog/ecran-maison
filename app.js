@@ -286,12 +286,18 @@
   function afficherCourses(c) {
     var art = (c.articles || []).slice(0);
     art.sort(function (x, y) { return (x.fait ? 1 : 0) - (y.fait ? 1 : 0); });  // a acheter d'abord
+    // 7 lignes tiennent dans le cadre ; au-dela, 2 colonnes (14 articles), puis "+ N autres"
+    var deuxColonnes = art.length > 7, max = deuxColonnes ? 14 : 7;
+    var place = art.length > max ? max - 1 : max;
     var html = '';
-    for (var i = 0; i < art.length; i++) {
+    for (var i = 0; i < art.length && i < place; i++) {
       html += '<li' + (art[i].fait ? ' class="fait"' : '') + '><span class="puce">•</span>' +
         echapper(art[i].nom) + '</li>';
     }
-    $('courses').innerHTML = html || '<li class="vide">Liste vide</li>';
+    if (art.length > place) { html += '<li class="vide">+ ' + (art.length - place) + ' autre(s)</li>'; }
+    if (!html) { html = '<li class="vide">' + (c.erreur ? echapper(c.erreur) : 'Rien à acheter 🎉') + '</li>'; }
+    $('courses').className = 'liste' + (deuxColonnes ? ' deux-colonnes' : '');
+    $('courses').innerHTML = html;
   }
 
   /* ---------- Photos (fondu enchaine, change toutes les 15 s) ---------- */
