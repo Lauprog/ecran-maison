@@ -109,6 +109,33 @@ var Commun = (function () {
     }).catch(function (e) { rappel(e); });
   }
 
+  // Photo chiffree par le PC (Protect-Octets) : IV (16) + signature (32) + donnees.
+  // Rend une adresse "blob:" a mettre dans une <img> (a liberer ensuite avec URL.revokeObjectURL).
+  function imageChiffree(url, rappel) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);              // nom de fichier unique par photo : le cache du navigateur suffit
+    xhr.responseType = 'arraybuffer';
+    xhr.timeout = 30000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) { rappel(new Error('HTTP ' + xhr.status)); return; }
+      var tout = new Uint8Array(xhr.response);
+      if (tout.length < 64) { rappel(new Error('photo abimee')); return; }
+      var iv = tout.subarray(0, 16), mac = tout.subarray(16, 48), chiffre = tout.subarray(48);
+      var sub = window.crypto && window.crypto.subtle;
+      cles().then(function (c) {
+        return sub.verify('HMAC', c.hmac, mac, coller(iv, chiffre)).then(function (ok) {
+          if (!ok) { throw new Error('cle incorrecte'); }
+          return sub.decrypt({ name: 'AES-CBC', iv: iv }, c.aes, chiffre);
+        });
+      }).then(function (clair) {
+        rappel(null, URL.createObjectURL(new Blob([clair], { type: 'image/jpeg' })));
+      }).catch(function (e) { rappel(e); });
+    };
+    xhr.onerror = function () { rappel(new Error('reseau')); };
+    xhr.ontimeout = function () { rappel(new Error('delai')); };
+    xhr.send();
+  }
+
   function chiffrer(objet, rappel) {
     var sub = window.crypto && window.crypto.subtle;
     var iv = new Uint8Array(16);
@@ -315,6 +342,7 @@ var Commun = (function () {
   return {
     appeler: appeler,
     dechiffrer: dechiffrer,
+    imageChiffree: imageChiffree,
     chiffrer: chiffrer,
     cle: function () { return CLE; },
     listePartagee: function () { return !!(CLE && LISTE && JETON); },
