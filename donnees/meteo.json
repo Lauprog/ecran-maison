@@ -1,0 +1,17 @@
+{
+  "exemple": true,
+  "lieu": "Carry-le-Rouet",
+  "temperature": 13,
+  "ressenti": 11,
+  "description": "Éclaircies",
+  "icone": "⛅",
+  "humidite": 68,
+  "vent": 22,
+  "min": 8,
+  "max": 15,
+  "previsions": [
+    { "jour": "Demain", "icone": "☀️", "min": 7, "max": 16 },
+    { "jour": "Ven.", "icone": "🌧️", "min": 9, "max": 13 },
+    { "jour": "Sam.", "icone": "🌬️", "min": 6, "max": 12 }
+  ]
+}
